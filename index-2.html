@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e7c7b">
+<title>Channel Monitor</title>
+<style>
+:root{--bg:#eef2f1;--card:#fff;--ink:#14201f;--mut:#5c6b69;--ac:#0e7c7b;--up:#12803f;--line:#dbe3e1;--err:#b3261e;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1716;--card:#18221f;--ink:#e8f0ee;--mut:#97a8a5;--ac:#46c2bf;--up:#5fd48f;--line:#27342f;--err:#ff8a80}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:0 12px calc(24px + env(safe-area-inset-bottom,0px));padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.wrap{max-width:760px;margin:0 auto}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top,0px)) 0 10px;display:flex;align-items:center;gap:10px}
+.bar h1{font-size:18px;margin:0;flex:1}
+.bar small{display:block;font-size:12px;font-weight:400;color:var(--mut)}
+button,select{font:inherit;color:inherit}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:600;min-height:44px}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.6}
+.spin{animation:s 1s linear infinite;display:inline-block}
+@keyframes s{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.panel label{display:block;font-weight:600;margin:8px 0 4px}
+textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px;font:13px/1.4 ui-monospace,Menlo,monospace;resize:vertical}
+.hint{font-size:12px;color:var(--mut);margin:4px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:40px}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.sum b{display:block;font-size:19px}
+.sum span{font-size:12px;color:var(--mut)}
+.ch{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
+.ch>summary{list-style:none;display:flex;gap:12px;align-items:center;padding:12px;cursor:pointer}
+.ch>summary::-webkit-details-marker{display:none}
+.av{width:56px;height:56px;border-radius:50%;object-fit:cover;background:var(--line);flex:none}
+.ci{min-width:0;flex:1}
+.ci h2{font-size:16px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mut);margin-top:2px}
+.cs b{color:var(--ink)}
+.up{color:var(--up);font-weight:600;font-size:12px}
+.err{color:var(--err);padding:12px;font-size:14px}
+.vids{border-top:1px solid var(--line)}
+.v{display:flex;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+.v:last-child{border-bottom:0}
+.th{position:relative;flex:none;width:118px}
+.th img{width:118px;height:66px;object-fit:cover;border-radius:8px;display:block;background:var(--line)}
+.th i{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.8);color:#fff;font-size:11px;font-style:normal;padding:1px 4px;border-radius:4px}
+.vt{min-width:0;flex:1}
+.vt p{margin:0;font-size:14px;font-weight:600;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vs{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:13px;color:var(--mut);margin-top:4px}
+.vs b{color:var(--ink)}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+@media(min-width:520px){.th,.th img{width:160px}.th img{height:90px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <h1>Channel Monitor<small id="upd">Not refreshed yet</small></h1>
+    <button class="btn alt" id="setBtn">Settings</button>
+    <button class="btn" id="refBtn"><span id="ico">&#8635;</span> Refresh</button>
+  </div>
+
+  <div class="panel" id="set" hidden>
+    <label for="keys">API keys (one per line)</label>
+    <textarea id="keys" placeholder="AIza..." spellcheck="false" autocapitalize="off"></textarea>
+    <div class="hint">If a key runs out of quota, the next one is used automatically.</div>
+    <label for="chs">Channel URLs (one per line)</label>
+    <textarea id="chs" placeholder="https://www.youtube.com/@channelname&#10;https://www.youtube.com/channel/UC..." spellcheck="false" autocapitalize="off"></textarea>
+    <div class="row">
+      <label for="cnt" style="margin:0">Videos per channel</label>
+      <select id="cnt"><option>10</option><option>25</option><option>50</option><option>100</option></select>
+      <label for="sort" style="margin:0">Sort</label>
+      <select id="sort"><option value="date">Newest</option><option value="views">Most views</option><option value="likes">Most likes</option><option value="comments">Most comments</option></select>
+    </div>
+    <div class="row"><button class="btn" id="saveBtn">Save &amp; refresh</button></div>
+    <div class="hint">Saved only in this browser. Restrict your keys to this website in Google Cloud Console.</div>
+  </div>
+
+  <div class="sum" id="sum" hidden></div>
+  <div id="out"><div class="empty">Open Settings, add your API keys and channel URLs, then tap Refresh.</div></div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const LS={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const compact=new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1});
+const full=n=>Number(n||0).toLocaleString('en');
+let keys=[],ki=0,busy=false,data=[];
+
+function cfg(){return{keys:$('#keys').value.split(/\s+/).filter(Boolean),chs:$('#chs').value.split('\n').map(s=>s.trim()).filter(Boolean),cnt:+$('#cnt').value,sort:$('#sort').value}}
+function load(){const c=LS.get('cfg',{keys:[],chs:[],cnt:10,sort:'date'});$('#keys').value=c.keys.join('\n');$('#chs').value=c.chs.join('\n');$('#cnt').value=c.cnt;$('#sort').value=c.sort;return c}
+
+async function api(path,params){
+  for(let t=0;t<keys.length;t++){
+    const u=new URL('https://www.googleapis.com/youtube/v3/'+path);
+    for(const k in params)u.searchParams.set(k,params[k]);
+    u.searchParams.set('key',keys[ki]);
+    const r=await fetch(u);const j=await r.json();
+    if(r.ok)return j;
+    const msg=j.error&&j.error.message||'API error';
+    if(r.status===403||/API key/i.test(msg)){ki=(ki+1)%keys.length;continue}
+    throw new Error(msg);
+  }
+  throw new Error('All API keys failed or are out of quota');
+}
+
+function parse(u){
+  let m=u.match(/channel\/(UC[\w-]{22})/);if(m)return{id:m[1]};
+  if(/^UC[\w-]{22}$/.test(u))return{id:u};
+  m=u.match(/@([^\/?#\s]+)/);if(m)return{handle:'@'+decodeURIComponent(m[1])};
+  m=u.match(/user\/([^\/?#\s]+)/);if(m)return{user:m[1]};
+  m=u.match(/\/c\/([^\/?#\s]+)/);if(m)return{custom:decodeURIComponent(m[1])};
+  return null;
+}
+
+async function getChannel(url){
+  const p=parse(url);if(!p)throw new Error('Not a valid channel URL: '+url);
+  const cache=LS.get('idc',{});const part='snippet,statistics,contentDetails';
+  let id=p.id||cache[url],j;
+  if(id)j=await api('channels',{part,id});
+  else if(p.handle)j=await api('channels',{part,forHandle:p.handle});
+  else if(p.user)j=await api('channels',{part,forUsername:p.user});
+  else{
+    const s=await api('search',{part:'snippet',type:'channel',q:p.custom,maxResults:1});
+    id=s.items&&s.items[0]&&s.items[0].snippet.channelId;
+    if(!id)throw new Error('Channel not found: '+url);
+    j=await api('channels',{part,id});
+  }
+  const c=j.items&&j.items[0];if(!c)throw new Error('Channel not found: '+url);
+  cache[url]=c.id;LS.set('idc',cache);return c;
+}
+
+async function getVideos(c,n){
+  const pl=c.contentDetails.relatedPlaylists.uploads;const ids=[];let tok='';
+  while(ids.length<n){
+    const q={part:'contentDetails',playlistId:pl,maxResults:Math.min(50,n-ids.length)};if(tok)q.pageToken=tok;
+    const r=await api('playlistItems',q);ids.push(...r.items.map(i=>i.contentDetails.videoId));tok=r.nextPageToken;if(!tok)break;
+  }
+  const out=[];
+  for(let i=0;i<ids.length;i+=50){const r=await api('videos',{part:'snippet,statistics,contentDetails',id:ids.slice(i,i+50).join(',')});out.push(...r.items)}
+  return out;
+}
+
+function delta(snap,key,cur){
+  const o=snap[key];let d=o?o.d:0;
+  if(o&&cur!==o.v)d=cur-o.v;
+  snap[key]={v:cur,d};return d;
+}
+const dTxt=d=>d?`<span class="up">${d>0?'+':''}${full(d)}</span>`:'';
+
+function dur(iso){
+  const m=/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso||'');if(!m)return'';
+  const h=+m[1]||0,mi=+m[2]||0,s=+m[3]||0,p=n=>String(n).padStart(2,'0');
+  return h?`${h}:${p(mi)}:${p(s)}`:`${mi}:${p(s)}`;
+}
+function ago(d){
+  const s=(Date.now()-new Date(d))/1000;
+  for(const[n,l]of[[31536000,'y'],[2592000,'mo'],[86400,'d'],[3600,'h'],[60,'m']])if(s>=n)return Math.floor(s/n)+l+' ago';
+  return 'just now';
+}
+
+function render(sort){
+  const out=$('#out');
+  let subs=0,views=0,vids=0;
+  out.innerHTML=data.map(d=>{
+    if(d.error)return`<div class="ch"><div class="err">${esc(d.error)}</div></div>`;
+    const c=d.c,st=c.statistics;
+    subs+=+st.subscriberCount||0;views+=+st.viewCount||0;vids+=+st.videoCount||0;
+    const list=d.v.slice().sort((a,b)=>sort==='date'?new Date(b.snippet.publishedAt)-new Date(a.snippet.publishedAt):(+b.statistics[sort.slice(0,-1)+'Count']||0)-(+a.statistics[sort.slice(0,-1)+'Count']||0));
+    return`<details class="ch" open><summary>
+      <img class="av" src="${esc(c.snippet.thumbnails.default.url)}" alt="">
+      <div class="ci"><h2>${esc(c.snippet.title)}</h2>
+      <div class="cs"><span><b>${st.hiddenSubscriberCount?'Hidden':compact.format(st.subscriberCount)}</b> subs ${dTxt(d.ds)}</span>
+      <span><b>${compact.format(st.viewCount)}</b> views ${dTxt(d.dv)}</span>
+      <span><b>${full(st.videoCount)}</b> videos</span></div></div></summary>
+      <div class="vids">${list.map(v=>{const s=v.statistics;return`<a class="v" href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener">
+        <div class="th"><img loading="lazy" src="${esc((v.snippet.thumbnails.medium||v.snippet.thumbnails.default).url)}" alt=""><i>${dur(v.contentDetails.duration)}</i></div>
+        <div class="vt"><p>${esc(v.snippet.title)}</p>
+        <div class="vs"><span>&#128065; <b>${full(s.viewCount)}</b> ${dTxt(v.d)}</span>
+        <span>&#128077; <b>${s.likeCount==null?'-':full(s.likeCount)}</b></span>
+        <span>&#128172; <b>${s.commentCount==null?'-':full(s.commentCount)}</b></span>
+        <span>${ago(v.snippet.publishedAt)}</span></div></div></a>`}).join('')||'<div class="empty">No videos</div>'}</div></details>`;
+  }).join('')||'<div class="empty">No channels</div>';
+  const sm=$('#sum');sm.hidden=!data.length;
+  sm.innerHTML=`<div><b>${compact.format(subs)}</b><span>Subscribers</span></div><div><b>${compact.format(views)}</b><span>Total views</span></div><div><b>${full(vids)}</b><span>Videos</span></div>`;
+}
+
+async function refresh(){
+  if(busy)return;
+  const c=cfg();
+  if(!c.keys.length||!c.chs.length){$('#set').hidden=false;alert('Add at least one API key and one channel URL.');return}
+  LS.set('cfg',c);keys=c.keys;ki=0;busy=true;
+  $('#refBtn').disabled=true;$('#ico').className='spin';
+  const snap=LS.get('snap',{});
+  const res=await Promise.allSettled(c.chs.map(async u=>{
+    const ch=await getChannel(u);const v=await getVideos(ch,c.cnt);
+    return{c:ch,v};
+  }));
+  data=res.map((r,i)=>{
+    if(r.status==='rejected')return{error:c.chs[i]+' - '+r.reason.message};
+    const{c:ch,v}=r.value;
+    const ds=delta(snap,'s'+ch.id,+ch.statistics.subscriberCount||0);
+    const dv=delta(snap,'c'+ch.id,+ch.statistics.viewCount||0);
+    v.forEach(x=>x.d=delta(snap,x.id,+x.statistics.viewCount||0));
+    return{c:ch,v,ds,dv};
+  });
+  LS.set('snap',snap);
+  render(c.sort);
+  $('#upd').textContent='Updated '+new Date().toLocaleString([], {dateStyle:'medium',timeStyle:'short'});
+  $('#refBtn').disabled=false;$('#ico').className='';busy=false;
+}
+
+$('#refBtn').onclick=refresh;
+$('#saveBtn').onclick=()=>{$('#set').hidden=true;refresh()};
+$('#setBtn').onclick=()=>{$('#set').hidden=!$('#set').hidden};
+$('#sort').onchange=()=>{const c=cfg();LS.set('cfg',c);if(data.length)render(c.sort)};
+const c0=load();if(c0.keys.length&&c0.chs.length)refresh();
+</script>
+</body>
+</html>
